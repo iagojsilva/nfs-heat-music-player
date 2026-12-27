@@ -4,6 +4,7 @@ use std::sync::mpsc;
 use std::sync::Mutex;
 use tauri::State;
 
+#[allow(dead_code)]
 enum Cmd {
     SetPlaylist(Vec<PathBuf>),
     PlayIndex(usize),
@@ -11,6 +12,9 @@ enum Cmd {
     Next,
     Prev,
     SetVolume(f32),
+    FadeOut,
+    FadeIn,
+    Pause,
     GetState(mpsc::Sender<PlaybackState>),
 }
 
@@ -147,6 +151,34 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                 volume = v;
                 sink.set_volume(volume);
             }
+            Cmd::FadeOut => {
+                let steps = 20;
+                let step_ms = 50;
+                let current_vol = volume;
+                for i in 1..=steps {
+                    let v = current_vol * (1.0 - i as f32 / steps as f32);
+                    sink.set_volume(v);
+                    std::thread::sleep(std::time::Duration::from_millis(step_ms));
+                }
+                sink.pause();
+                sink.set_volume(volume);
+            }
+            Cmd::FadeIn => {
+                let steps = 20;
+                let step_ms = 50;
+                sink.set_volume(0.0);
+                if sink.is_paused() {
+                    sink.play();
+                }
+                for i in 1..=steps {
+                    let v = volume * (i as f32 / steps as f32);
+                    sink.set_volume(v);
+                    std::thread::sleep(std::time::Duration::from_millis(step_ms));
+                }
+            }
+            Cmd::Pause => {
+                sink.pause();
+            }
             Cmd::GetState(reply) => {
                 let is_playing = current_index.is_some() && !sink.is_paused() && !sink.empty();
                 reply
@@ -158,6 +190,31 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                     .ok();
             }
         }
+    }
+}
+
+#[allow(dead_code)]
+impl Player {
+    pub fn fade_out(&self) {
+        self.tx.lock().unwrap().send(Cmd::FadeOut).ok();
+    }
+
+    pub fn fade_in(&self) {
+        self.tx.lock().unwrap().send(Cmd::FadeIn).ok();
+    }
+
+    pub fn pause(&self) {
+        self.tx.lock().unwrap().send(Cmd::Pause).ok();
+    }
+
+    pub fn state(&self) -> PlaybackState {
+        let (tx, rx) = mpsc::channel();
+        self.tx.lock().unwrap().send(Cmd::GetState(tx)).ok();
+        rx.recv().unwrap_or(PlaybackState {
+            current_index: None,
+            is_playing: false,
+            volume: 0.8,
+        })
     }
 }
 
