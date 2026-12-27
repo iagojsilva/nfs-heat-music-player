@@ -26,6 +26,7 @@ interface ScanResult {
 interface PlaybackState {
   currentIndex: number | null;
   isPlaying: boolean;
+  finished: boolean;
   volume: number;
 }
 
@@ -211,17 +212,16 @@ export function App() {
     [movingIndex, moveSong],
   );
 
+  // Keeps running while paused so a resume from the shortcut shows up too
   useEffect(() => {
-    if (!isPlaying) return;
     const interval = setInterval(() => {
       invoke<PlaybackState>("get_playback_state")?.then((state) => {
-        if (state.currentIndex !== null && !state.isPlaying && isPlaying) {
-          const next = state.currentIndex + 1;
-          if (next < songs.length) {
-            invoke<PlaybackState>("play_index", { index: next })?.then(applyState);
-          } else {
-            setIsPlaying(false);
-          }
+        if (state.currentIndex === null) return;
+        const next = state.currentIndex + 1;
+        if (state.finished && isPlaying && next < songs.length) {
+          invoke<PlaybackState>("play_index", { index: next })?.then(applyState);
+        } else {
+          setIsPlaying(state.isPlaying);
         }
       });
     }, 500);

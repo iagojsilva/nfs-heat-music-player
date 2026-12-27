@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
 describe("App", () => {
@@ -152,5 +152,46 @@ describe("App", () => {
     const rows = screen.getAllByRole("option");
     expect(rows[1]!).not.toHaveClass("moving");
     expect(within(rows[0]!).getByText("Midnight Run")).toBeInTheDocument();
+  });
+
+  describe("when the player reports it is not playing", () => {
+    async function pollWith(state: { isPlaying: boolean; finished: boolean }) {
+      vi.useFakeTimers();
+      const invoke = vi.fn((cmd: string) => {
+        if (cmd === "scan_library") return Promise.resolve({ songs: [], folders: [] });
+        if (cmd === "play_index")
+          return Promise.resolve({
+            currentIndex: 0,
+            isPlaying: true,
+            finished: false,
+            volume: 0.8,
+          });
+        return Promise.resolve({ currentIndex: 0, volume: 0.8, ...state });
+      });
+      window.__TAURI__ = {
+        core: { invoke: invoke as never },
+        event: { listen: () => Promise.resolve(() => {}) },
+      };
+      render(<App />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      fireEvent.click(screen.getByText(/play from the top/i));
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      return invoke;
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+      delete window.__TAURI__;
+    });
+
+    it("stays on the song when it was paused", async () => {
+      const invoke = await pollWith({ isPlaying: false, finished: false });
+      expect(invoke).not.toHaveBeenCalledWith("play_index", { index: 1 });
+    });
+
+    it("plays the next song when it finished", async () => {
+      const invoke = await pollWith({ isPlaying: false, finished: true });
+      expect(invoke).toHaveBeenCalledWith("play_index", { index: 1 });
+    });
   });
 });

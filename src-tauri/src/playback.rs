@@ -25,6 +25,7 @@ pub struct Player {
 pub struct PlaybackState {
     pub current_index: Option<usize>,
     pub is_playing: bool,
+    pub finished: bool,
     pub volume: f64,
 }
 
@@ -61,6 +62,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                     .send(PlaybackState {
                         current_index: None,
                         is_playing: false,
+                        finished: false,
                         volume: 0.8,
                     })
                     .ok();
@@ -179,11 +181,13 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                 }
             }
             Cmd::GetState(reply) => {
+                let finished = current_index.is_some() && sink.empty();
                 let is_playing = current_index.is_some() && !sink.is_paused() && !sink.empty();
                 reply
                     .send(PlaybackState {
                         current_index,
                         is_playing,
+                        finished,
                         volume: volume as f64,
                     })
                     .ok();
@@ -212,6 +216,7 @@ impl Player {
         rx.recv().unwrap_or(PlaybackState {
             current_index: None,
             is_playing: false,
+            finished: false,
             volume: 0.8,
         })
     }
@@ -237,6 +242,7 @@ pub fn play_index(index: usize, player: State<'_, Player>) -> PlaybackState {
     rx.recv().unwrap_or(PlaybackState {
         current_index: None,
         is_playing: false,
+        finished: false,
         volume: 0.8,
     })
 }
@@ -249,6 +255,7 @@ pub fn play_pause(player: State<'_, Player>) -> PlaybackState {
     rx.recv().unwrap_or(PlaybackState {
         current_index: None,
         is_playing: false,
+        finished: false,
         volume: 0.8,
     })
 }
@@ -261,6 +268,7 @@ pub fn next_track(player: State<'_, Player>) -> PlaybackState {
     rx.recv().unwrap_or(PlaybackState {
         current_index: None,
         is_playing: false,
+        finished: false,
         volume: 0.8,
     })
 }
@@ -273,6 +281,7 @@ pub fn prev_track(player: State<'_, Player>) -> PlaybackState {
     rx.recv().unwrap_or(PlaybackState {
         current_index: None,
         is_playing: false,
+        finished: false,
         volume: 0.8,
     })
 }
@@ -289,6 +298,7 @@ pub fn get_playback_state(player: State<'_, Player>) -> PlaybackState {
     rx.recv().unwrap_or(PlaybackState {
         current_index: None,
         is_playing: false,
+        finished: false,
         volume: 0.8,
     })
 }
