@@ -66,6 +66,7 @@ export function App() {
   const [volume, setVolume] = useState(0.8);
   const [progress, setProgress] = useState(0);
   const [focusedIndex, setFocusedIndex] = useState(0);
+  const [movingIndex, setMovingIndex] = useState<number | null>(null);
   const [view, setView] = useState<"player" | "folders">("player");
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -164,6 +165,46 @@ export function App() {
     row?.scrollIntoView?.({ block: "nearest" });
   }, []);
 
+  const moveSong = useCallback(
+    (from: number, to: number) => {
+      setSongs((prev) => {
+        const next = [...prev];
+        const removed = next.splice(from, 1)[0];
+        if (!removed) return prev;
+        next.splice(to, 0, removed);
+        invoke("set_playlist", { paths: next.map((s) => s.path) });
+        return next;
+      });
+      if (currentIndex !== null) {
+        if (currentIndex === from) {
+          setCurrentIndex(to);
+        } else if (from < currentIndex && to >= currentIndex) {
+          setCurrentIndex(currentIndex - 1);
+        } else if (from > currentIndex && to <= currentIndex) {
+          setCurrentIndex(currentIndex + 1);
+        }
+      }
+    },
+    [currentIndex],
+  );
+
+  const startMove = useCallback((index: number) => {
+    setMovingIndex(index);
+    setFocusedIndex(index);
+  }, []);
+
+  const dropAt = useCallback(
+    (target: number) => {
+      if (movingIndex === null) return;
+      if (movingIndex !== target) {
+        moveSong(movingIndex, target);
+      }
+      setMovingIndex(null);
+      setFocusedIndex(target);
+    },
+    [movingIndex, moveSong],
+  );
+
   useEffect(() => {
     if (!isPlaying) return;
     const interval = setInterval(() => {
@@ -194,6 +235,40 @@ export function App() {
       }
 
       if (view !== "player") return;
+
+      if (movingIndex !== null) {
+        switch (e.key) {
+          case "ArrowDown":
+            e.preventDefault();
+            if (movingIndex < songs.length - 1) {
+              const to = movingIndex + 1;
+              moveSong(movingIndex, to);
+              setMovingIndex(to);
+              setFocusedIndex(to);
+              scrollToIndex(to);
+            }
+            break;
+          case "ArrowUp":
+            e.preventDefault();
+            if (movingIndex > 0) {
+              const to = movingIndex - 1;
+              moveSong(movingIndex, to);
+              setMovingIndex(to);
+              setFocusedIndex(to);
+              scrollToIndex(to);
+            }
+            break;
+          case "Enter":
+            e.preventDefault();
+            setMovingIndex(null);
+            break;
+          case "Escape":
+            e.preventDefault();
+            setMovingIndex(null);
+            break;
+        }
+        return;
+      }
 
       switch (e.key) {
         case "ArrowDown":
@@ -231,7 +306,7 @@ export function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [view, songs.length, focusedIndex, playSong, scrollToIndex]);
+  }, [view, songs.length, focusedIndex, movingIndex, playSong, moveSong, scrollToIndex]);
 
   return (
     <div className="panel-border">
@@ -383,14 +458,19 @@ export function App() {
                       "song-row",
                       index === focusedIndex ? "focused" : "",
                       index === currentIndex ? "current" : "",
+                      index === movingIndex ? "moving" : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
                     role="option"
                     aria-selected={index === currentIndex}
                     onClick={() => {
-                      setFocusedIndex(index);
-                      playSong(index);
+                      if (movingIndex !== null) {
+                        dropAt(index);
+                      } else {
+                        setFocusedIndex(index);
+                        playSong(index);
+                      }
                     }}
                   >
                     <span className="song-number">{index + 1}</span>
@@ -399,9 +479,22 @@ export function App() {
                       <div className="song-artist">{song.artist}</div>
                     </div>
                     <span className="song-duration">{formatTime(song.duration)}</span>
-                    <span className="song-handle" aria-label="Drag to reorder">
+                    <button
+                      className="song-handle"
+                      aria-label={
+                        movingIndex === index ? "Drop song here" : "Pick up to reorder"
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (movingIndex !== null) {
+                          dropAt(index);
+                        } else {
+                          startMove(index);
+                        }
+                      }}
+                    >
                       &#8801;
-                    </span>
+                    </button>
                   </div>
                 ))}
               </div>
