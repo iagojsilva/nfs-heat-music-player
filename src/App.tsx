@@ -5,24 +5,40 @@ import "./App.css";
 declare global {
   interface Window {
     __TAURI__?: {
-      core: { invoke: (cmd: string) => Promise<void> };
+      core: {
+        invoke: <T = void>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+      };
     };
   }
 }
 
-function invoke(cmd: string) {
-  return window.__TAURI__?.core.invoke(cmd);
+interface ScanResult {
+  folders: Folder[];
+  songs: Song[];
+}
+
+function invoke<T = void>(
+  cmd: string,
+  args?: Record<string, unknown>,
+): Promise<T> | undefined {
+  return window.__TAURI__?.core.invoke<T>(cmd, args);
 }
 
 const FAKE_SONGS: Song[] = [
-  { id: "1", title: "Neon Overdrive", artist: "Synthwave Kings", duration: 234 },
-  { id: "2", title: "Midnight Run", artist: "The Night Riders", duration: 198 },
-  { id: "3", title: "Turbo Drift", artist: "Bass Circuit", duration: 267 },
-  { id: "4", title: "Chrome Highway", artist: "Electric Pulse", duration: 312 },
-  { id: "5", title: "Heat Wave", artist: "Velocity", duration: 189 },
-  { id: "6", title: "Nitro Nights", artist: "Drift Club", duration: 245 },
-  { id: "7", title: "Redline", artist: "Rev Theory", duration: 203 },
-  { id: "8", title: "Asphalt Thunder", artist: "The Racers", duration: 276 },
+  {
+    id: "1",
+    path: "",
+    title: "Neon Overdrive",
+    artist: "Synthwave Kings",
+    duration: 234,
+  },
+  { id: "2", path: "", title: "Midnight Run", artist: "The Night Riders", duration: 198 },
+  { id: "3", path: "", title: "Turbo Drift", artist: "Bass Circuit", duration: 267 },
+  { id: "4", path: "", title: "Chrome Highway", artist: "Electric Pulse", duration: 312 },
+  { id: "5", path: "", title: "Heat Wave", artist: "Velocity", duration: 189 },
+  { id: "6", path: "", title: "Nitro Nights", artist: "Drift Club", duration: 245 },
+  { id: "7", path: "", title: "Redline", artist: "Rev Theory", duration: 203 },
+  { id: "8", path: "", title: "Asphalt Thunder", artist: "The Racers", duration: 276 },
 ];
 
 const FAKE_FOLDERS: Folder[] = [
@@ -37,8 +53,8 @@ function formatTime(seconds: number): string {
 }
 
 export function App() {
-  const [songs] = useState(FAKE_SONGS);
-  const [folders] = useState(FAKE_FOLDERS);
+  const [songs, setSongs] = useState(FAKE_SONGS);
+  const [folders, setFolders] = useState(FAKE_FOLDERS);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.8);
@@ -47,6 +63,29 @@ export function App() {
   const [view, setView] = useState<"player" | "folders">("player");
 
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    invoke<ScanResult>("scan_library")?.then((result) => {
+      setSongs(result.songs.length > 0 ? result.songs : FAKE_SONGS);
+      setFolders(result.folders.length > 0 ? result.folders : FAKE_FOLDERS);
+    });
+  }, []);
+
+  const addFolder = useCallback(async () => {
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const selected = await open({ directory: true, multiple: false });
+      if (selected) {
+        const result = await invoke<ScanResult>("add_folder", { path: selected });
+        if (result) {
+          setSongs(result.songs);
+          setFolders(result.folders);
+        }
+      }
+    } catch {
+      // Dialog not available (tests or non-Tauri environment)
+    }
+  }, []);
 
   const totalSongs = songs.length;
   const totalFolders = folders.length;
@@ -162,7 +201,9 @@ export function App() {
             >
               {totalSongs} songs from {totalFolders} folders
             </button>
-            <button className="add-folder-btn">Add folder</button>
+            <button className="add-folder-btn" onClick={addFolder}>
+              Add folder
+            </button>
           </div>
         </div>
 
