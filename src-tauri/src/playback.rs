@@ -4,7 +4,6 @@ use std::sync::mpsc;
 use std::sync::Mutex;
 use tauri::State;
 
-#[allow(dead_code)]
 enum Cmd {
     SetPlaylist(Vec<PathBuf>),
     PlayIndex(usize),
@@ -14,7 +13,6 @@ enum Cmd {
     SetVolume(f32),
     FadeOut,
     FadeIn,
-    Pause,
     GetState(mpsc::Sender<PlaybackState>),
 }
 
@@ -176,9 +174,6 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                     std::thread::sleep(std::time::Duration::from_millis(step_ms));
                 }
             }
-            Cmd::Pause => {
-                sink.pause();
-            }
             Cmd::GetState(reply) => {
                 let is_playing = current_index.is_some() && !sink.is_paused() && !sink.empty();
                 reply
@@ -193,7 +188,6 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     }
 }
 
-#[allow(dead_code)]
 impl Player {
     pub fn fade_out(&self) {
         self.tx.lock().unwrap().send(Cmd::FadeOut).ok();
@@ -201,10 +195,6 @@ impl Player {
 
     pub fn fade_in(&self) {
         self.tx.lock().unwrap().send(Cmd::FadeIn).ok();
-    }
-
-    pub fn pause(&self) {
-        self.tx.lock().unwrap().send(Cmd::Pause).ok();
     }
 
     pub fn state(&self) -> PlaybackState {
