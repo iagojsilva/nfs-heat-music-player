@@ -3,6 +3,7 @@
 
 mod library;
 mod panel;
+mod playback;
 mod scanner;
 mod tray;
 
@@ -64,6 +65,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(library::Library::new())
+        .manage(playback::Player::new())
         .setup(|app| {
             let window = app.get_webview_window("main").unwrap();
 
@@ -93,6 +95,13 @@ fn main() {
             library::scan_library,
             library::add_folder,
             library::get_folders,
+            playback::set_playlist,
+            playback::play_index,
+            playback::play_pause,
+            playback::next_track,
+            playback::prev_track,
+            playback::set_volume,
+            playback::get_playback_state,
         ])
         .run(tauri::generate_context!())
         .expect("failed to start the music player");
