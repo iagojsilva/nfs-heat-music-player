@@ -8,6 +8,12 @@ declare global {
       core: {
         invoke: <T = void>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
       };
+      event: {
+        listen: (
+          event: string,
+          handler: (event: { payload: unknown }) => void,
+        ) => Promise<() => void>;
+      };
     };
   }
 }
@@ -221,6 +227,34 @@ export function App() {
     }, 500);
     return () => clearInterval(interval);
   }, [isPlaying, songs.length, applyState]);
+
+  useEffect(() => {
+    const tauri = window.__TAURI__;
+    if (!tauri) return;
+
+    let cleanups: (() => void)[] = [];
+
+    tauri.event
+      .listen("game-started", () => {
+        invoke<PlaybackState>("get_playback_state")?.then((state) => {
+          if (!state.isPlaying) {
+            invoke<PlaybackState>("play_pause")?.then(applyState);
+          }
+        });
+      })
+      .then((unlisten) => cleanups.push(unlisten));
+
+    tauri.event
+      .listen("game-stopped", () => {
+        setIsPlaying(false);
+        setCurrentIndex(null);
+      })
+      .then((unlisten) => cleanups.push(unlisten));
+
+    return () => {
+      cleanups.forEach((fn) => fn());
+    };
+  }, [applyState]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
