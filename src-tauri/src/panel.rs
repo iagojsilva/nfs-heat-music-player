@@ -24,12 +24,16 @@ pub fn setup(window: &tauri::WebviewWindow) {
         let content_view: *mut Object = msg_send![ns_window, contentView];
         let _: () = msg_send![content_view, setWantsLayer: true];
 
-        // Make the WKWebView transparent
+        // Make the WKWebView transparent (only on subviews that support it)
         let subviews: *mut Object = msg_send![content_view, subviews];
         let count: usize = msg_send![subviews, count];
+        let sel = sel!(setDrawsBackground:);
         for i in 0..count {
             let subview: *mut Object = msg_send![subviews, objectAtIndex: i];
-            let _: () = msg_send![subview, setDrawsBackground: false];
+            let responds: bool = msg_send![subview, respondsToSelector: sel];
+            if responds {
+                let _: () = msg_send![subview, setDrawsBackground: false];
+            }
         }
     }
 }

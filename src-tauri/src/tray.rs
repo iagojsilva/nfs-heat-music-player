@@ -9,6 +9,7 @@ pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let menu = Menu::with_items(app, &[&show, &quit])?;
 
     let _tray = TrayIconBuilder::new()
+        .icon(app.default_window_icon().cloned().unwrap())
         .menu(&menu)
         .tooltip("NFS Heat Music Player")
         .on_menu_event(move |app, event| match event.id().as_ref() {
