@@ -8,6 +8,10 @@ pub fn setup(window: &tauri::WebviewWindow) {
     unsafe {
         let ns_window = window.ns_window().unwrap() as *mut Object;
 
+        // Make our app an accessory — activating it won't deactivate fullscreen games
+        let ns_app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+        let _: () = msg_send![ns_app, setActivationPolicy: 1_i64]; // NSApplicationActivationPolicyAccessory
+
         // Float above game windows (CrossOver games use levels above NSFloatingWindowLevel)
         let _: () = msg_send![ns_window, setLevel: 500_i64]; // kCGOverlayWindowLevel
 
@@ -45,10 +49,11 @@ pub fn setup(window: &tauri::WebviewWindow) {
 pub fn show_over_game(window: &tauri::WebviewWindow) {
     unsafe {
         let ns_window = window.ns_window().unwrap() as *mut Object;
-        // Show the window on top without activating our app (which would minimize the game)
-        let _: () = msg_send![ns_window, orderFrontRegardless];
-        // Accept keyboard input
-        let _: () = msg_send![ns_window, makeKeyWindow];
+        let ns_app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+        // Activate our accessory app (won't deactivate the game)
+        let _: () = msg_send![ns_app, activateIgnoringOtherApps: true];
+        // Show and accept keyboard input
+        let _: () = msg_send![ns_window, makeKeyAndOrderFront: 0_usize];
     }
 }
 
