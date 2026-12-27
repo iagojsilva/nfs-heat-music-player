@@ -17,7 +17,6 @@ fn toggle_panel(app: &tauri::AppHandle) {
     };
     if window.is_visible().unwrap_or(false) {
         window.hide().ok();
-        #[cfg(target_os = "macos")]
         panel::return_focus();
     } else {
         position_panel(&window);
@@ -54,7 +53,6 @@ fn position_panel(window: &tauri::WebviewWindow) {
 fn close_panel(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         window.hide().ok();
-        #[cfg(target_os = "macos")]
         panel::return_focus();
     }
 }
@@ -65,7 +63,6 @@ fn main() {
         .setup(|app| {
             let window = app.get_webview_window("main").unwrap();
 
-            #[cfg(target_os = "macos")]
             panel::setup(&window);
 
             position_panel(&window);
