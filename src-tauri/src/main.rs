@@ -3,6 +3,7 @@
 
 mod game;
 mod library;
+mod numpad;
 mod panel;
 mod playback;
 mod scanner;
@@ -111,6 +112,7 @@ fn main() {
             )?;
 
             game::start_watcher(app.handle());
+            numpad::start_listener(app.handle());
 
             window.show()?;
             window.set_focus()?;

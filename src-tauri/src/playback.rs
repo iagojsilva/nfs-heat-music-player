@@ -197,6 +197,11 @@ impl Player {
         self.tx.lock().unwrap().send(Cmd::FadeIn).ok();
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn skip_to(&self, index: usize) {
+        self.tx.lock().unwrap().send(Cmd::PlayIndex(index)).ok();
+    }
+
     pub fn state(&self) -> PlaybackState {
         let (tx, rx) = mpsc::channel();
         self.tx.lock().unwrap().send(Cmd::GetState(tx)).ok();
