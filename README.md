@@ -17,15 +17,15 @@ A floating music player for macOS that sits on top of Need for Speed Heat (via H
 
 ## Keyboard shortcuts
 
-| Key | Action |
-|-----|--------|
-| Shift+K | Show / hide the panel |
-| Esc | Close the panel (or leave folder view) |
-| Shift+L | Fade pause / resume (only while game is running) |
-| Numpad 2 | Skip to next track (only while game is running) |
-| Arrow keys | Navigate the playlist |
-| Enter | Play the focused song |
-| Home / End | Jump to first / last song |
+| Key        | Action                                           |
+| ---------- | ------------------------------------------------ |
+| Shift+K    | Show / hide the panel                            |
+| Esc        | Close the panel (or leave folder view)           |
+| Shift+L    | Fade pause / resume (only while game is running) |
+| Numpad 2   | Skip to next track (only while game is running)  |
+| Arrow keys | Navigate the playlist                            |
+| Enter      | Play the focused song                            |
+| Home / End | Jump to first / last song                        |
 
 ## Setup
 
