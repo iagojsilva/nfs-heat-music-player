@@ -538,14 +538,14 @@ export function App() {
             <div className="footer">
               <div className="footer-shortcuts">
                 <span>
-                  <span className="footer-key">L</span>Pause music
+                  <span className="footer-key">⇧L</span>Pause music
                 </span>
                 <span>
-                  <span className="footer-key">F10</span>Close
+                  <span className="footer-key">⇧K</span>Close
                 </span>
               </div>
               <div className="footer-hint">
-                L pauses while racing &middot; Esc also closes
+                ⇧L pauses while racing &middot; Esc also closes
               </div>
             </div>
           </>

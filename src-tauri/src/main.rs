@@ -97,7 +97,7 @@ fn main() {
 
             let handle2 = app.handle().clone();
             app.global_shortcut().on_shortcut(
-                Shortcut::new(None, KEY_PAUSE_MUSIC),
+                Shortcut::new(Some(Modifiers::SHIFT), KEY_PAUSE_MUSIC),
                 move |_app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed && game::is_running() {
                         let player = handle2.state::<playback::Player>();
