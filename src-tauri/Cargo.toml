@@ -8,3 +8,28 @@ edition = "2021"
 
 [workspace.lints.clippy]
 all = "warn"
+
+[package]
+name = "nfs-heat-music-player"
+version.workspace = true
+edition.workspace = true
+description = "A floating music player panel for NFS Heat on macOS"
+
+[[bin]]
+name = "nfs-heat-music-player"
+path = "src/main.rs"
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[lints]
+workspace = true

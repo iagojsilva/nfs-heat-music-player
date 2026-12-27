@@ -1,3 +1,339 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Song, Folder } from "./types";
+import "./App.css";
+
+declare global {
+  interface Window {
+    __TAURI__?: {
+      core: { invoke: (cmd: string) => Promise<void> };
+    };
+  }
+}
+
+function invoke(cmd: string) {
+  return window.__TAURI__?.core.invoke(cmd);
+}
+
+const FAKE_SONGS: Song[] = [
+  { id: "1", title: "Neon Overdrive", artist: "Synthwave Kings", duration: 234 },
+  { id: "2", title: "Midnight Run", artist: "The Night Riders", duration: 198 },
+  { id: "3", title: "Turbo Drift", artist: "Bass Circuit", duration: 267 },
+  { id: "4", title: "Chrome Highway", artist: "Electric Pulse", duration: 312 },
+  { id: "5", title: "Heat Wave", artist: "Velocity", duration: 189 },
+  { id: "6", title: "Nitro Nights", artist: "Drift Club", duration: 245 },
+  { id: "7", title: "Redline", artist: "Rev Theory", duration: 203 },
+  { id: "8", title: "Asphalt Thunder", artist: "The Racers", duration: 276 },
+];
+
+const FAKE_FOLDERS: Folder[] = [
+  { path: "~/Music/NFS Heat Music Player", name: "NFS Heat Music Player", songCount: 5 },
+  { path: "~/Music/Racing Tracks", name: "Racing Tracks", songCount: 3 },
+];
+
+function formatTime(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
 export function App() {
-  return <h1>Music</h1>;
+  const [songs] = useState(FAKE_SONGS);
+  const [folders] = useState(FAKE_FOLDERS);
+  const [currentIndex, setCurrentIndex] = useState<number | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.8);
+  const [progress, setProgress] = useState(0);
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [view, setView] = useState<"player" | "folders">("player");
+
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const totalSongs = songs.length;
+  const totalFolders = folders.length;
+  const currentSong = currentIndex !== null ? songs[currentIndex] : null;
+
+  const playSong = useCallback(
+    (index: number) => {
+      if (index >= 0 && index < songs.length) {
+        setCurrentIndex(index);
+        setIsPlaying(true);
+        setProgress(0);
+      }
+    },
+    [songs.length],
+  );
+
+  const playFromTop = useCallback(() => {
+    if (songs.length > 0) {
+      playSong(0);
+    }
+  }, [songs.length, playSong]);
+
+  const playPause = useCallback(() => {
+    if (currentIndex === null && songs.length > 0) {
+      playSong(0);
+    } else {
+      setIsPlaying((p) => !p);
+    }
+  }, [currentIndex, songs.length, playSong]);
+
+  const prevSong = useCallback(() => {
+    if (currentIndex !== null && currentIndex > 0) {
+      playSong(currentIndex - 1);
+    }
+  }, [currentIndex, playSong]);
+
+  const nextSong = useCallback(() => {
+    if (currentIndex !== null && currentIndex < songs.length - 1) {
+      playSong(currentIndex + 1);
+    }
+  }, [currentIndex, songs.length, playSong]);
+
+  const scrollToIndex = useCallback((index: number) => {
+    const list = listRef.current;
+    if (!list) return;
+    const rows = list.querySelectorAll("[data-song-row]");
+    const row = rows[index] as HTMLElement | undefined;
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (view === "folders") {
+          setView("player");
+        } else {
+          invoke("close_panel");
+        }
+        e.preventDefault();
+        return;
+      }
+
+      if (view !== "player") return;
+
+      switch (e.key) {
+        case "ArrowDown":
+          e.preventDefault();
+          setFocusedIndex((i) => {
+            const next = Math.min(i + 1, songs.length - 1);
+            scrollToIndex(next);
+            return next;
+          });
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          setFocusedIndex((i) => {
+            const next = Math.max(i - 1, 0);
+            scrollToIndex(next);
+            return next;
+          });
+          break;
+        case "Home":
+          e.preventDefault();
+          setFocusedIndex(0);
+          scrollToIndex(0);
+          break;
+        case "End":
+          e.preventDefault();
+          setFocusedIndex(songs.length - 1);
+          scrollToIndex(songs.length - 1);
+          break;
+        case "Enter":
+          e.preventDefault();
+          playSong(focusedIndex);
+          break;
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [view, songs.length, focusedIndex, playSong, scrollToIndex]);
+
+  return (
+    <div className="panel-border">
+      <div className="panel">
+        {/* Header */}
+        <div className="header">
+          <div className="header-title">Music</div>
+          <div className="header-info">
+            <button
+              className="header-stats"
+              onClick={() => setView(view === "folders" ? "player" : "folders")}
+            >
+              {totalSongs} songs from {totalFolders} folders
+            </button>
+            <button className="add-folder-btn">Add folder</button>
+          </div>
+        </div>
+
+        {view === "folders" ? (
+          <>
+            <div className="folder-list">
+              {folders.map((folder) => (
+                <div key={folder.path} className="folder-row">
+                  <div className="folder-info">
+                    <div className="folder-name">{folder.name}</div>
+                    <div className="folder-path">{folder.path}</div>
+                  </div>
+                  <button className="folder-remove-btn">Remove</button>
+                </div>
+              ))}
+            </div>
+            <button className="folder-back-btn" onClick={() => setView("player")}>
+              Back to playlist
+            </button>
+          </>
+        ) : (
+          <>
+            {/* Now Playing */}
+            <div className="now-playing">
+              {currentSong ? (
+                <>
+                  <div className="now-playing-title">{currentSong.title}</div>
+                  <div className="now-playing-artist">{currentSong.artist}</div>
+                  <div className="progress-container">
+                    <div className="progress-bar">
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width: `${currentSong ? (progress / currentSong.duration) * 100 : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="progress-times">
+                      <span>{formatTime(progress)}</span>
+                      <span>{formatTime(currentSong.duration)}</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="now-playing-empty">No song playing</div>
+              )}
+
+              <div className="controls">
+                <button className="control-btn" onClick={prevSong} aria-label="Previous">
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                    <rect x="2" y="4" width="2.5" height="12" />
+                    <polygon points="18,4 18,16 6,10" />
+                  </svg>
+                </button>
+                <button
+                  className="play-btn"
+                  onClick={playPause}
+                  aria-label={isPlaying ? "Pause" : "Play"}
+                >
+                  {isPlaying ? (
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                      <rect x="4" y="3" width="4" height="14" rx="1" />
+                      <rect x="12" y="3" width="4" height="14" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                      <polygon points="5,3 17,10 5,17" />
+                    </svg>
+                  )}
+                </button>
+                <button className="control-btn" onClick={nextSong} aria-label="Next">
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                    <polygon points="2,4 14,10 2,16" />
+                    <rect x="15.5" y="4" width="2.5" height="12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="volume-row">
+                <svg
+                  className="volume-icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                >
+                  <polygon points="1,6 4,6 8,2 8,14 4,10 1,10" />
+                  <path
+                    d="M10,4.5 Q13,8 10,11.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+                <input
+                  type="range"
+                  className="volume-slider"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={volume}
+                  onChange={(e) => setVolume(parseFloat(e.target.value))}
+                  aria-label="Volume"
+                />
+              </div>
+            </div>
+
+            {/* Playlist */}
+            <div className="playlist-section">
+              <div className="playlist-header">
+                <span className="playlist-title">Playlist</span>
+                <button className="play-from-top" onClick={playFromTop}>
+                  Play from the top
+                </button>
+              </div>
+
+              <div
+                className="song-list"
+                ref={listRef}
+                role="listbox"
+                aria-label="Playlist"
+              >
+                {songs.map((song, index) => (
+                  <div
+                    key={song.id}
+                    data-song-row
+                    className={[
+                      "song-row",
+                      index === focusedIndex ? "focused" : "",
+                      index === currentIndex ? "current" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    role="option"
+                    aria-selected={index === currentIndex}
+                    onClick={() => {
+                      setFocusedIndex(index);
+                      playSong(index);
+                    }}
+                  >
+                    <span className="song-number">{index + 1}</span>
+                    <div className="song-info">
+                      <div className="song-title">{song.title}</div>
+                      <div className="song-artist">{song.artist}</div>
+                    </div>
+                    <span className="song-duration">{formatTime(song.duration)}</span>
+                    <span className="song-handle" aria-label="Drag to reorder">
+                      &#8801;
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="footer">
+              <div className="footer-shortcuts">
+                <span>
+                  <span className="footer-key">L</span>Pause music
+                </span>
+                <span>
+                  <span className="footer-key">F10</span>Close
+                </span>
+              </div>
+              <div className="footer-hint">
+                L pauses while racing &middot; Esc also closes
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
