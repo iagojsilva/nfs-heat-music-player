@@ -10,13 +10,13 @@ mod scanner;
 mod tray;
 
 use tauri::Manager;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const PANEL_WIDTH: f64 = 390.0;
 const PANEL_MAX_HEIGHT: f64 = 812.0;
 const PANEL_MARGIN: f64 = 24.0;
 
-const KEY_TOGGLE_PANEL: Code = Code::F10;
+const KEY_TOGGLE_PANEL: Code = Code::KeyK;
 const KEY_PAUSE_MUSIC: Code = Code::KeyL;
 
 fn toggle_panel(app: &tauri::AppHandle) {
@@ -87,7 +87,7 @@ fn main() {
 
             let handle = app.handle().clone();
             app.global_shortcut().on_shortcut(
-                Shortcut::new(None, KEY_TOGGLE_PANEL),
+                Shortcut::new(Some(Modifiers::SHIFT), KEY_TOGGLE_PANEL),
                 move |_app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed {
                         toggle_panel(&handle);

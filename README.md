@@ -13,13 +13,13 @@ A floating music player for macOS that sits on top of Need for Speed Heat (via H
 - **Follows the game** — starts playing when NFS Heat opens, fades out when it closes
 - **L key** — fades out and pauses your music while racing, press again to fade back in (only active while the game is running)
 - **Numpad 2** — the game's skip-track key also skips the music player's current song (passive listener, the game still gets the key)
-- **F10** — toggles the panel, **Esc** — closes it
+- **Shift+K** — toggles the panel, **Esc** — closes it
 
 ## Keyboard shortcuts
 
 | Key | Action |
 |-----|--------|
-| F10 | Show / hide the panel |
+| Shift+K | Show / hide the panel |
 | Esc | Close the panel (or leave folder view) |
 | L | Fade pause / resume (only while game is running) |
 | Numpad 2 | Skip to next track (only while game is running) |
