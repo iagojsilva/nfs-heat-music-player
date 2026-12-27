@@ -26,6 +26,7 @@ pub struct PlaybackState {
     pub current_index: Option<usize>,
     pub is_playing: bool,
     pub finished: bool,
+    pub position: f64,
     pub volume: f64,
 }
 
@@ -63,6 +64,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                         current_index: None,
                         is_playing: false,
                         finished: false,
+                        position: 0.0,
                         volume: 0.8,
                     })
                     .ok();
@@ -188,6 +190,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                         current_index,
                         is_playing,
                         finished,
+                        position: sink.get_pos().as_secs_f64(),
                         volume: volume as f64,
                     })
                     .ok();
@@ -217,6 +220,7 @@ impl Player {
             current_index: None,
             is_playing: false,
             finished: false,
+            position: 0.0,
             volume: 0.8,
         })
     }
@@ -243,6 +247,7 @@ pub fn play_index(index: usize, player: State<'_, Player>) -> PlaybackState {
         current_index: None,
         is_playing: false,
         finished: false,
+        position: 0.0,
         volume: 0.8,
     })
 }
@@ -256,6 +261,7 @@ pub fn play_pause(player: State<'_, Player>) -> PlaybackState {
         current_index: None,
         is_playing: false,
         finished: false,
+        position: 0.0,
         volume: 0.8,
     })
 }
@@ -269,6 +275,7 @@ pub fn next_track(player: State<'_, Player>) -> PlaybackState {
         current_index: None,
         is_playing: false,
         finished: false,
+        position: 0.0,
         volume: 0.8,
     })
 }
@@ -282,6 +289,7 @@ pub fn prev_track(player: State<'_, Player>) -> PlaybackState {
         current_index: None,
         is_playing: false,
         finished: false,
+        position: 0.0,
         volume: 0.8,
     })
 }
@@ -299,6 +307,7 @@ pub fn get_playback_state(player: State<'_, Player>) -> PlaybackState {
         current_index: None,
         is_playing: false,
         finished: false,
+        position: 0.0,
         volume: 0.8,
     })
 }

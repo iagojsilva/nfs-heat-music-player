@@ -27,6 +27,7 @@ interface PlaybackState {
   currentIndex: number | null;
   isPlaying: boolean;
   finished: boolean;
+  position: number;
   volume: number;
 }
 
@@ -111,6 +112,7 @@ export function App() {
   const applyState = useCallback((state: PlaybackState) => {
     setCurrentIndex(state.currentIndex);
     setIsPlaying(state.isPlaying);
+    setProgress(state.position);
     setVolume(state.volume);
   }, []);
 
@@ -221,7 +223,9 @@ export function App() {
         if (state.finished && isPlaying && next < songs.length) {
           invoke<PlaybackState>("play_index", { index: next })?.then(applyState);
         } else {
+          setCurrentIndex(state.currentIndex);
           setIsPlaying(state.isPlaying);
+          setProgress(state.position);
         }
       });
     }, 500);
@@ -407,7 +411,7 @@ export function App() {
                       <div
                         className="progress-fill"
                         style={{
-                          width: `${currentSong ? (progress / currentSong.duration) * 100 : 0}%`,
+                          width: `${currentSong.duration > 0 ? Math.min((progress / currentSong.duration) * 100, 100) : 0}%`,
                         }}
                       />
                     </div>

@@ -154,8 +154,12 @@ describe("App", () => {
     expect(within(rows[0]!).getByText("Midnight Run")).toBeInTheDocument();
   });
 
-  describe("when the player reports it is not playing", () => {
-    async function pollWith(state: { isPlaying: boolean; finished: boolean }) {
+  describe("polling the player", () => {
+    async function pollWith(state: {
+      isPlaying: boolean;
+      finished: boolean;
+      position?: number;
+    }) {
       vi.useFakeTimers();
       const invoke = vi.fn((cmd: string) => {
         if (cmd === "scan_library") return Promise.resolve({ songs: [], folders: [] });
@@ -164,9 +168,10 @@ describe("App", () => {
             currentIndex: 0,
             isPlaying: true,
             finished: false,
+            position: 0,
             volume: 0.8,
           });
-        return Promise.resolve({ currentIndex: 0, volume: 0.8, ...state });
+        return Promise.resolve({ currentIndex: 0, position: 0, volume: 0.8, ...state });
       });
       window.__TAURI__ = {
         core: { invoke: invoke as never },
@@ -187,6 +192,12 @@ describe("App", () => {
     it("stays on the song when it was paused", async () => {
       const invoke = await pollWith({ isPlaying: false, finished: false });
       expect(invoke).not.toHaveBeenCalledWith("play_index", { index: 1 });
+    });
+
+    it("fills the progress bar to the reported position", async () => {
+      await pollWith({ isPlaying: true, finished: false, position: 117 });
+      expect(document.querySelector(".progress-fill")).toHaveStyle({ width: "50%" });
+      expect(screen.getByText("1:57")).toBeInTheDocument();
     });
 
     it("plays the next song when it finished", async () => {
