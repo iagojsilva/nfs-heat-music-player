@@ -1,0 +1,93 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(unexpected_cfgs)]
+
+mod panel;
+mod tray;
+
+use tauri::Manager;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
+
+const PANEL_WIDTH: f64 = 390.0;
+const PANEL_MAX_HEIGHT: f64 = 812.0;
+const PANEL_MARGIN: f64 = 24.0;
+
+fn toggle_panel(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        window.hide().ok();
+        #[cfg(target_os = "macos")]
+        panel::return_focus();
+    } else {
+        position_panel(&window);
+        window.show().ok();
+        window.set_focus().ok();
+    }
+}
+
+fn position_panel(window: &tauri::WebviewWindow) {
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else {
+        return;
+    };
+    let screen = monitor.size();
+    let scale = monitor.scale_factor();
+    let screen_w = screen.width as f64 / scale;
+    let screen_h = screen.height as f64 / scale;
+
+    let h = PANEL_MAX_HEIGHT.min(screen_h - PANEL_MARGIN * 2.0);
+    let x = screen_w - PANEL_WIDTH - PANEL_MARGIN;
+    let y = PANEL_MARGIN;
+
+    window
+        .set_size(tauri::LogicalSize::new(PANEL_WIDTH, h))
+        .ok();
+    window.set_position(tauri::LogicalPosition::new(x, y)).ok();
+}
+
+#[tauri::command]
+fn close_panel(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        window.hide().ok();
+        #[cfg(target_os = "macos")]
+        panel::return_focus();
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .setup(|app| {
+            let window = app.get_webview_window("main").unwrap();
+
+            #[cfg(target_os = "macos")]
+            panel::setup(&window);
+
+            position_panel(&window);
+
+            tray::setup(app)?;
+
+            let handle = app.handle().clone();
+            app.global_shortcut().on_shortcut(
+                Shortcut::new(None, Code::F10),
+                move |_app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        toggle_panel(&handle);
+                    }
+                },
+            )?;
+
+            window.show()?;
+            window.set_focus()?;
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![close_panel])
+        .run(tauri::generate_context!())
+        .expect("failed to start the music player");
+}
