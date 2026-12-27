@@ -1,0 +1,32 @@
+{
+  "productName": "NFS Heat Music Player",
+  "version": "0.1.0",
+  "identifier": "com.iagojsilva.nfs-heat-music-player",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "NFS Heat Music Player",
+        "width": 390,
+        "height": 812,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "visible": false,
+        "skipTaskbar": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'"
+    }
+  },
+  "plugins": {}
+}
