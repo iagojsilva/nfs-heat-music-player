@@ -126,9 +126,13 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     for cmd in rx {
         match cmd {
             Cmd::SetPlaylist(paths) => {
-                sink.stop();
+                // A song that is still in the list keeps playing from its new place
+                current_index =
+                    current_index.and_then(|i| paths.iter().position(|p| *p == playlist[i]));
+                if current_index.is_none() {
+                    sink.stop();
+                }
                 playlist = paths;
-                current_index = None;
             }
             Cmd::PlayIndex(index) => {
                 current_index = skip_to_playable(&mut sink, mixer, &playlist, index, true, volume);

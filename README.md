@@ -10,6 +10,7 @@ A floating music player for macOS that sits on top of Need for Speed Heat (via H
 - **Your music** — reads MP3, M4A, FLAC, WAV, and OGG (Vorbis, not Opus) from `~/Music/NFS Heat Music Player` and any folders you add; songs it cannot decode are skipped
 - **Playback** — play, pause, previous, next, volume, and song progress, with audio running in Rust (not the webview)
 - **Reorder** — click the ≡ handle to pick up a song, click again to drop it somewhere else; arrow keys work too
+- **Shuffle** — randomizes the list and restarts the current song at the top; turn it off to get your order back
 - **Follows the game** — starts playing when NFS Heat opens, fades out when it closes
 - **Shift+L** — fades out and pauses your music while racing, press again to fade back in (only active while the game is running)
 - **Numpad 2** — the game's skip-track key also skips the music player's current song (passive listener, the game still gets the key)

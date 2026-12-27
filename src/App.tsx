@@ -70,9 +70,20 @@ function countOf(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
+}
+
 export function App() {
   const [songs, setSongs] = useState(FAKE_SONGS);
   const [folders, setFolders] = useState(FAKE_FOLDERS);
+  const [normalOrder, setNormalOrder] = useState<Song[] | null>(null);
+  const isShuffled = normalOrder !== null;
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.8);
@@ -99,15 +110,21 @@ export function App() {
       if (selected) {
         const result = await invoke<ScanResult>("add_folder", { path: selected });
         if (result) {
-          setSongs(result.songs);
+          let next = result.songs;
+          if (isShuffled) {
+            const known = new Set(songs.map((s) => s.id));
+            next = [...songs, ...shuffle(next.filter((s) => !known.has(s.id)))];
+            setNormalOrder(result.songs);
+          }
+          setSongs(next);
           setFolders(result.folders);
-          invoke("set_playlist", { paths: result.songs.map((s) => s.path) });
+          invoke("set_playlist", { paths: next.map((s) => s.path) });
         }
       }
     } catch {
       // Dialog not available (tests or non-Tauri environment)
     }
-  }, []);
+  }, [isShuffled, songs]);
 
   const totalSongs = songs.length;
   const totalFolders = folders.length;
@@ -137,6 +154,31 @@ export function App() {
       playSong(0);
     }
   }, [songs.length, playSong]);
+
+  const toggleShuffle = useCallback(() => {
+    setMovingIndex(null);
+    if (normalOrder) {
+      const index = normalOrder.findIndex((s) => s.id === currentSong?.id);
+      setSongs(normalOrder);
+      setNormalOrder(null);
+      setCurrentIndex(index === -1 ? null : index);
+      setFocusedIndex(Math.max(index, 0));
+      invoke("set_playlist", { paths: normalOrder.map((s) => s.path) });
+      return;
+    }
+
+    const next = currentSong
+      ? [currentSong, ...shuffle(songs.filter((s) => s.id !== currentSong.id))]
+      : shuffle(songs);
+    setNormalOrder(songs);
+    setSongs(next);
+    setFocusedIndex(0);
+    const sent = invoke("set_playlist", { paths: next.map((s) => s.path) });
+    if (currentSong) {
+      setCurrentIndex(0);
+      (sent ?? Promise.resolve()).then(() => playSong(0));
+    }
+  }, [currentSong, normalOrder, playSong, songs]);
 
   const playPause = useCallback(() => {
     const promise = invoke<PlaybackState>("play_pause");
@@ -497,9 +539,18 @@ export function App() {
             <div className="playlist-section">
               <div className="playlist-header">
                 <span className="playlist-title">Playlist</span>
-                <button className="play-from-top" onClick={playFromTop}>
-                  Play from the top
-                </button>
+                <div className="playlist-actions">
+                  <button
+                    className={`shuffle-btn ${isShuffled ? "on" : ""}`}
+                    onClick={toggleShuffle}
+                    aria-pressed={isShuffled}
+                  >
+                    Shuffle
+                  </button>
+                  <button className="play-from-top" onClick={playFromTop}>
+                    Play from the top
+                  </button>
+                </div>
               </div>
 
               <div

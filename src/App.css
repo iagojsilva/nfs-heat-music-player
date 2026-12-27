@@ -300,6 +300,37 @@ body,
   color: var(--dim);
 }
 
+.playlist-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.shuffle-btn {
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--dim);
+  background: none;
+  border: 1px solid currentColor;
+  padding: 1px 8px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.shuffle-btn.on {
+  color: var(--bg, #0d0b14);
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+
+.shuffle-btn:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: 2px;
+}
+
 .play-from-top {
   font-family: "Barlow Condensed", sans-serif;
   font-size: 13px;

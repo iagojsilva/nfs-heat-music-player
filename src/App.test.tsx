@@ -154,6 +154,41 @@ describe("App", () => {
     expect(within(rows[0]!).getByText("Midnight Run")).toBeInTheDocument();
   });
 
+  describe("shuffle", () => {
+    const titles = () =>
+      screen
+        .getAllByRole("option")
+        .map((r) => r.querySelector(".song-title")!.textContent);
+
+    it("puts the current song first, shuffles the rest, and restores the order", async () => {
+      const user = userEvent.setup();
+      render(<App />);
+      const original = titles();
+      await user.click(screen.getByText("Turbo Drift"));
+
+      const button = screen.getByRole("button", { name: "Shuffle" });
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      await user.click(button);
+      vi.restoreAllMocks();
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(titles()[0]).toBe("Turbo Drift");
+      expect(titles()).not.toEqual(original);
+      expect([...titles()].sort()).toEqual([...original].sort());
+
+      await user.click(button);
+      expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(titles()).toEqual(original);
+      expect(screen.getAllByRole("option")[2]).toHaveClass("current");
+    });
+
+    it("does not start playing when no song is selected", async () => {
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(screen.getByRole("button", { name: "Shuffle" }));
+      expect(screen.getByLabelText("Play")).toBeInTheDocument();
+    });
+  });
+
   describe("polling the player", () => {
     async function pollWith(state: {
       isPlaying: boolean;
