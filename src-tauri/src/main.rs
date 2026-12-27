@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(unexpected_cfgs)]
 
+mod library;
 mod panel;
+mod scanner;
 mod tray;
 
 use tauri::Manager;
@@ -59,7 +61,9 @@ fn close_panel(app: tauri::AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(library::Library::new())
         .setup(|app| {
             let window = app.get_webview_window("main").unwrap();
 
@@ -84,7 +88,12 @@ fn main() {
 
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![close_panel])
+        .invoke_handler(tauri::generate_handler![
+            close_panel,
+            library::scan_library,
+            library::add_folder,
+            library::get_folders,
+        ])
         .run(tauri::generate_context!())
         .expect("failed to start the music player");
 }
