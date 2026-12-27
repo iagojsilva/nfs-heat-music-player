@@ -15,6 +15,9 @@ const PANEL_WIDTH: f64 = 390.0;
 const PANEL_MAX_HEIGHT: f64 = 812.0;
 const PANEL_MARGIN: f64 = 24.0;
 
+const KEY_TOGGLE_PANEL: Code = Code::F10;
+const KEY_PAUSE_MUSIC: Code = Code::KeyL;
+
 fn toggle_panel(app: &tauri::AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -83,10 +86,26 @@ fn main() {
 
             let handle = app.handle().clone();
             app.global_shortcut().on_shortcut(
-                Shortcut::new(None, Code::F10),
+                Shortcut::new(None, KEY_TOGGLE_PANEL),
                 move |_app, _shortcut, event| {
                     if event.state == ShortcutState::Pressed {
                         toggle_panel(&handle);
+                    }
+                },
+            )?;
+
+            let handle2 = app.handle().clone();
+            app.global_shortcut().on_shortcut(
+                Shortcut::new(None, KEY_PAUSE_MUSIC),
+                move |_app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed && game::is_running() {
+                        let player = handle2.state::<playback::Player>();
+                        let state = player.state();
+                        if state.is_playing {
+                            player.fade_out();
+                        } else if state.current_index.is_some() {
+                            player.fade_in();
+                        }
                     }
                 },
             )?;
