@@ -232,7 +232,7 @@ export function App() {
     const tauri = window.__TAURI__;
     if (!tauri) return;
 
-    let cleanups: (() => void)[] = [];
+    const cleanups: (() => void)[] = [];
 
     tauri.event
       .listen("game-started", () => {
