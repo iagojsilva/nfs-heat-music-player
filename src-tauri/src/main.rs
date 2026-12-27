@@ -5,6 +5,7 @@ mod game;
 mod library;
 mod numpad;
 mod panel;
+mod panel_keys;
 mod playback;
 mod scanner;
 mod tray;
@@ -28,8 +29,10 @@ fn toggle_panel(app: &tauri::AppHandle) {
         panel::return_focus();
     } else {
         position_panel(&window);
+        panel_keys::sync(app);
         panel::show_over_game(&window);
     }
+    panel_keys::sync(app);
 }
 
 fn position_panel(window: &tauri::WebviewWindow) {
@@ -61,6 +64,7 @@ fn close_panel(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         window.hide().ok();
         panel::return_focus();
+        panel_keys::sync(&app);
     }
 }
 
@@ -113,8 +117,9 @@ fn main() {
             game::start_watcher(app.handle());
             numpad::start_listener(app.handle());
 
-            window.show()?;
-            window.set_focus()?;
+            panel_keys::sync(app.handle());
+            panel::show_over_game(&window);
+            panel_keys::start_watcher(app.handle());
 
             Ok(())
         })

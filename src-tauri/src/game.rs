@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter, Manager};
 const DEFAULT_PROCESS_NAME: &str = "NeedForSpeedHeat";
 const POLL_INTERVAL: Duration = Duration::from_secs(3);
 
-fn process_name() -> String {
+pub fn process_name() -> String {
     std::env::var("NFS_PROCESS_NAME").unwrap_or_else(|_| DEFAULT_PROCESS_NAME.to_string())
 }
 

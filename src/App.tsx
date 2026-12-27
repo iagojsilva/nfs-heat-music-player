@@ -232,7 +232,13 @@ export function App() {
     const tauri = window.__TAURI__;
     if (!tauri) return;
 
+    // listen() resolves late, so an unmount can happen before there is anything to clean up
+    let unmounted = false;
     const cleanups: (() => void)[] = [];
+    const keep = (unlisten: () => void) => {
+      if (unmounted) unlisten();
+      else cleanups.push(unlisten);
+    };
 
     tauri.event
       .listen("game-started", () => {
@@ -242,16 +248,26 @@ export function App() {
           }
         });
       })
-      .then((unlisten) => cleanups.push(unlisten));
+      .then(keep);
 
     tauri.event
       .listen("game-stopped", () => {
         setIsPlaying(false);
         setCurrentIndex(null);
       })
-      .then((unlisten) => cleanups.push(unlisten));
+      .then(keep);
+
+    // Over the game the panel has no keyboard focus, so its keys arrive as events
+    tauri.event
+      .listen("panel-key", (event) => {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: String(event.payload) }),
+        );
+      })
+      .then(keep);
 
     return () => {
+      unmounted = true;
       cleanups.forEach((fn) => fn());
     };
   }, [applyState]);
