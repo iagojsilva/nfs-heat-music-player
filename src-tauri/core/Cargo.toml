@@ -5,7 +5,6 @@ edition.workspace = true
 description = "Playlist, playback and game rules, with no window or audio device"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true
