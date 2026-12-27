@@ -17,6 +17,12 @@ interface ScanResult {
   songs: Song[];
 }
 
+interface PlaybackState {
+  currentIndex: number | null;
+  isPlaying: boolean;
+  volume: number;
+}
+
 function invoke<T = void>(
   cmd: string,
   args?: Record<string, unknown>,
@@ -66,8 +72,10 @@ export function App() {
 
   useEffect(() => {
     invoke<ScanResult>("scan_library")?.then((result) => {
-      setSongs(result.songs.length > 0 ? result.songs : FAKE_SONGS);
+      const loadedSongs = result.songs.length > 0 ? result.songs : FAKE_SONGS;
+      setSongs(loadedSongs);
       setFolders(result.folders.length > 0 ? result.folders : FAKE_FOLDERS);
+      invoke("set_playlist", { paths: loadedSongs.map((s) => s.path) });
     });
   }, []);
 
@@ -80,6 +88,7 @@ export function App() {
         if (result) {
           setSongs(result.songs);
           setFolders(result.folders);
+          invoke("set_playlist", { paths: result.songs.map((s) => s.path) });
         }
       }
     } catch {
@@ -91,15 +100,22 @@ export function App() {
   const totalFolders = folders.length;
   const currentSong = currentIndex !== null ? songs[currentIndex] : null;
 
+  const applyState = useCallback((state: PlaybackState) => {
+    setCurrentIndex(state.currentIndex);
+    setIsPlaying(state.isPlaying);
+    setVolume(state.volume);
+  }, []);
+
   const playSong = useCallback(
     (index: number) => {
       if (index >= 0 && index < songs.length) {
         setCurrentIndex(index);
         setIsPlaying(true);
         setProgress(0);
+        invoke<PlaybackState>("play_index", { index })?.then(applyState);
       }
     },
-    [songs.length],
+    [songs.length, applyState],
   );
 
   const playFromTop = useCallback(() => {
@@ -109,24 +125,36 @@ export function App() {
   }, [songs.length, playSong]);
 
   const playPause = useCallback(() => {
-    if (currentIndex === null && songs.length > 0) {
-      playSong(0);
+    const promise = invoke<PlaybackState>("play_pause");
+    if (promise) {
+      promise.then(applyState);
     } else {
-      setIsPlaying((p) => !p);
+      if (currentIndex === null && songs.length > 0) {
+        setCurrentIndex(0);
+        setIsPlaying(true);
+      } else {
+        setIsPlaying((p) => !p);
+      }
     }
-  }, [currentIndex, songs.length, playSong]);
+  }, [applyState, currentIndex, songs.length]);
 
   const prevSong = useCallback(() => {
-    if (currentIndex !== null && currentIndex > 0) {
-      playSong(currentIndex - 1);
+    const promise = invoke<PlaybackState>("prev_track");
+    if (promise) {
+      promise.then(applyState);
+    } else if (currentIndex !== null && currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
     }
-  }, [currentIndex, playSong]);
+  }, [applyState, currentIndex]);
 
   const nextSong = useCallback(() => {
-    if (currentIndex !== null && currentIndex < songs.length - 1) {
-      playSong(currentIndex + 1);
+    const promise = invoke<PlaybackState>("next_track");
+    if (promise) {
+      promise.then(applyState);
+    } else if (currentIndex !== null && currentIndex < songs.length - 1) {
+      setCurrentIndex(currentIndex + 1);
     }
-  }, [currentIndex, songs.length, playSong]);
+  }, [applyState, currentIndex, songs.length]);
 
   const scrollToIndex = useCallback((index: number) => {
     const list = listRef.current;
@@ -135,6 +163,23 @@ export function App() {
     const row = rows[index] as HTMLElement | undefined;
     row?.scrollIntoView?.({ block: "nearest" });
   }, []);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      invoke<PlaybackState>("get_playback_state")?.then((state) => {
+        if (state.currentIndex !== null && !state.isPlaying && isPlaying) {
+          const next = state.currentIndex + 1;
+          if (next < songs.length) {
+            invoke<PlaybackState>("play_index", { index: next })?.then(applyState);
+          } else {
+            setIsPlaying(false);
+          }
+        }
+      });
+    }, 500);
+    return () => clearInterval(interval);
+  }, [isPlaying, songs.length, applyState]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -305,7 +350,11 @@ export function App() {
                   max="1"
                   step="0.01"
                   value={volume}
-                  onChange={(e) => setVolume(parseFloat(e.target.value))}
+                  onChange={(e) => {
+                    const level = parseFloat(e.target.value);
+                    setVolume(level);
+                    invoke("set_volume", { level });
+                  }}
                   aria-label="Volume"
                 />
               </div>
