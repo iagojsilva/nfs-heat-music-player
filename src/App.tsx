@@ -66,6 +66,10 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+function countOf(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 export function App() {
   const [songs, setSongs] = useState(FAKE_SONGS);
   const [folders, setFolders] = useState(FAKE_FOLDERS);
@@ -373,7 +377,7 @@ export function App() {
               className="header-stats"
               onClick={() => setView(view === "folders" ? "player" : "folders")}
             >
-              {totalSongs} songs from {totalFolders} folders
+              {countOf(totalSongs, "song")} from {countOf(totalFolders, "folder")}
             </button>
             <button className="add-folder-btn" onClick={addFolder}>
               Add folder

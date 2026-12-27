@@ -6,9 +6,9 @@ A floating music player for macOS that sits on top of Need for Speed Heat (via H
 
 ## What it does
 
-- **Floating panel** — transparent window that stays on top of fullscreen games, street-racing themed UI
-- **Your music** — reads MP3, M4A, FLAC, WAV, and OGG from `~/Music/NFS Heat Music Player` and any folders you add
-- **Playback** — play, pause, previous, next, volume, with audio running in Rust (not the webview)
+- **Floating panel** — transparent window that stays on top of the fullscreen game without minimizing it, street-racing themed UI
+- **Your music** — reads MP3, M4A, FLAC, WAV, and OGG (Vorbis, not Opus) from `~/Music/NFS Heat Music Player` and any folders you add; songs it cannot decode are skipped
+- **Playback** — play, pause, previous, next, volume, and song progress, with audio running in Rust (not the webview)
 - **Reorder** — click the ≡ handle to pick up a song, click again to drop it somewhere else; arrow keys work too
 - **Follows the game** — starts playing when NFS Heat opens, fades out when it closes
 - **Shift+L** — fades out and pauses your music while racing, press again to fade back in (only active while the game is running)
@@ -27,7 +27,19 @@ A floating music player for macOS that sits on top of Need for Speed Heat (via H
 | Enter      | Play the focused song                            |
 | Home / End | Jump to first / last song                        |
 
-## Setup
+While the panel is open over the game, the arrow keys, Enter, Esc, Home, and End go to the panel instead of the game. They go back to normal when you close the panel or switch to another app.
+
+### Known limits
+
+- Added folders and playlist order are not saved; they reset when the app restarts.
+- **Add folder** opens a macOS dialog, which takes focus and may minimize the game. Add folders before you start playing.
+- Over the game, holding an arrow key moves one row only.
+
+## Download
+
+Every push to `main` builds a `.dmg`. Open the latest successful run on the [Actions page](https://github.com/iagojsilva/nfs-heat-music-player/actions) and download `nfs-heat-music-player-dmg`. The app is not notarized, so macOS may ask you to allow it in System Settings → Privacy & Security.
+
+## Development
 
 Requires [Rust](https://rustup.rs/) and [Node.js](https://nodejs.org/) (22+).
 
@@ -40,11 +52,27 @@ Put your music files in `~/Music/NFS Heat Music Player`, or use the **Add folder
 
 ### Permissions
 
-- **Input Monitoring** — needed for the Numpad 2 passive listener. macOS will prompt on first launch.
-- **NFS_PROCESS_NAME** — set this env var to override the default process name (`NeedForSpeedHeat`) for testing game detection:
-  ```bash
-  NFS_PROCESS_NAME=Safari npx tauri dev
-  ```
+**Input Monitoring** is needed for the Numpad 2 passive listener. macOS will prompt on first launch. The other shortcuts need no permission.
+
+### Testing without the game
+
+Set `NFS_PROCESS_NAME` to treat another app as the game (the default is `NeedForSpeedHeat`):
+
+```bash
+NFS_PROCESS_NAME=Safari npx tauri dev
+```
+
+### Checks
+
+CI runs these on every pull request:
+
+```bash
+npm run format:check && npm run lint && npm test && npm run build
+```
+
+```bash
+cd src-tauri && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
 
 ## Stack
 
