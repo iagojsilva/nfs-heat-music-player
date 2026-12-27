@@ -113,8 +113,8 @@ describe("App", () => {
 
   it("shows the correct keyboard shortcuts in footer", () => {
     render(<App />);
-    expect(screen.getByText("L")).toBeInTheDocument();
-    expect(screen.getByText("F10")).toBeInTheDocument();
+    expect(screen.getByText("⇧L")).toBeInTheDocument();
+    expect(screen.getByText("⇧K")).toBeInTheDocument();
   });
 
   it("enters moving mode when clicking the reorder handle", async () => {

@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::Mutex;
 use tauri::State;
@@ -40,12 +40,20 @@ impl Player {
     }
 }
 
-fn audio_thread(rx: mpsc::Receiver<Cmd>) {
-    use rodio::{Decoder, OutputStream, Sink};
-    use std::fs::File;
-    use std::io::BufReader;
+type SongDecoder = rodio::Decoder<std::io::BufReader<std::fs::File>>;
 
-    let Ok((_stream, handle)) = OutputStream::try_default() else {
+fn open_song(path: &Path) -> Result<SongDecoder, String> {
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    // rodio panics on some malformed files; a panic here would silence the player for good
+    std::panic::catch_unwind(|| rodio::Decoder::try_from(file))
+        .map_err(|_| "decoder panicked".to_string())?
+        .map_err(|e| e.to_string())
+}
+
+fn audio_thread(rx: mpsc::Receiver<Cmd>) {
+    use rodio::{mixer::Mixer, OutputStreamBuilder, Sink};
+
+    let Ok(stream) = OutputStreamBuilder::open_default_stream() else {
         eprintln!("[playback] FAILED to open audio output stream");
         for cmd in rx {
             if let Cmd::GetState(reply) = cmd {
@@ -61,38 +69,29 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
         return;
     };
 
-    eprintln!("[playback] audio output stream opened OK");
-    let mut sink = Sink::try_new(&handle).expect("failed to create audio sink");
+    let mixer = stream.mixer();
+    let mut sink = Sink::connect_new(mixer);
     sink.pause();
     let mut playlist: Vec<PathBuf> = Vec::new();
     let mut current_index: Option<usize> = None;
     let mut volume: f32 = 0.8;
 
-    let load =
-        |sink: &mut Sink, handle: &rodio::OutputStreamHandle, path: &PathBuf, vol: f32| -> bool {
-            let file = match File::open(path) {
-                Ok(f) => f,
-                Err(e) => {
-                    eprintln!("[playback] failed to open {:?}: {}", path, e);
-                    return false;
-                }
-            };
-            let reader = BufReader::new(file);
-            let source = match Decoder::new(reader) {
-                Ok(s) => s,
-                Err(e) => {
-                    eprintln!("[playback] failed to decode {:?}: {}", path, e);
-                    return false;
-                }
-            };
-            *sink = Sink::try_new(handle).expect("failed to create audio sink");
-            sink.set_volume(vol);
-            sink.append(source);
-            true
+    let load = |sink: &mut Sink, mixer: &Mixer, path: &Path, vol: f32| -> bool {
+        let source = match open_song(path) {
+            Ok(source) => source,
+            Err(e) => {
+                eprintln!("[playback] skipping {path:?}: {e}");
+                return false;
+            }
         };
+        *sink = Sink::connect_new(mixer);
+        sink.set_volume(vol);
+        sink.append(source);
+        true
+    };
 
     let skip_to_playable = |sink: &mut Sink,
-                            handle: &rodio::OutputStreamHandle,
+                            mixer: &Mixer,
                             playlist: &[PathBuf],
                             start: usize,
                             forward: bool,
@@ -105,7 +104,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
         let mut i = start.min(len - 1);
         let mut tried = 0;
         while tried < len {
-            if load(sink, handle, &playlist[i], vol) {
+            if load(sink, mixer, &playlist[i], vol) {
                 return Some(i);
             }
             tried += 1;
@@ -123,24 +122,16 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     for cmd in rx {
         match cmd {
             Cmd::SetPlaylist(paths) => {
-                eprintln!("[playback] set_playlist with {} paths", paths.len());
-                for p in &paths {
-                    eprintln!("[playback]   {:?}", p);
-                }
                 sink.stop();
                 playlist = paths;
                 current_index = None;
             }
             Cmd::PlayIndex(index) => {
-                eprintln!("[playback] play_index {} (playlist len={})", index, playlist.len());
-                current_index =
-                    skip_to_playable(&mut sink, &handle, &playlist, index, true, volume);
-                eprintln!("[playback] play_index result: current_index={:?}", current_index);
+                current_index = skip_to_playable(&mut sink, mixer, &playlist, index, true, volume);
             }
             Cmd::PlayPause => {
                 if current_index.is_none() {
-                    current_index =
-                        skip_to_playable(&mut sink, &handle, &playlist, 0, true, volume);
+                    current_index = skip_to_playable(&mut sink, mixer, &playlist, 0, true, volume);
                 } else if sink.is_paused() {
                     sink.play();
                 } else {
@@ -151,13 +142,12 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                 let next = current_index.map(|i| i + 1).unwrap_or(0);
                 if next < playlist.len() {
                     current_index =
-                        skip_to_playable(&mut sink, &handle, &playlist, next, true, volume);
+                        skip_to_playable(&mut sink, mixer, &playlist, next, true, volume);
                 }
             }
             Cmd::Prev => {
                 let prev = current_index.and_then(|i| i.checked_sub(1)).unwrap_or(0);
-                current_index =
-                    skip_to_playable(&mut sink, &handle, &playlist, prev, false, volume);
+                current_index = skip_to_playable(&mut sink, mixer, &playlist, prev, false, volume);
             }
             Cmd::SetVolume(v) => {
                 volume = v;
@@ -301,4 +291,15 @@ pub fn get_playback_state(player: State<'_, Player>) -> PlaybackState {
         is_playing: false,
         volume: 0.8,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opens_m4a_with_index_at_end_of_file() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/index-at-end.m4a");
+        assert!(open_song(&path).unwrap().count() > 0);
+    }
 }

@@ -28,12 +28,7 @@ pub struct ScanResult {
 #[tauri::command]
 pub fn scan_library(library: State<'_, Library>) -> ScanResult {
     let folders = library.folders.lock().unwrap();
-    eprintln!("[library] scan_library called, {} folders", folders.len());
-    for f in folders.iter() {
-        eprintln!("[library]   folder: {:?} exists={}", f, f.is_dir());
-    }
     let (scanned_folders, songs) = scanner::scan_all_folders(&folders);
-    eprintln!("[library] found {} songs in {} folders", songs.len(), scanned_folders.len());
     ScanResult {
         folders: scanned_folders,
         songs,
