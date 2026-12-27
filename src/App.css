@@ -365,7 +365,7 @@ body,
   background: var(--current-row);
 }
 
-.song-row.picked-up {
+.song-row.moving {
   background: var(--picked-up-bg);
   outline: 1px solid var(--pink);
   outline-offset: -1px;
@@ -410,10 +410,19 @@ body,
   color: var(--dim);
   cursor: grab;
   font-size: 16px;
+  background: none;
+  border: none;
+  padding: 4px;
+  font-family: inherit;
 }
 
 .song-handle:hover {
   color: var(--text);
+}
+
+.song-row.moving .song-handle {
+  color: var(--pink);
+  cursor: grabbing;
 }
 
 /* Footer */

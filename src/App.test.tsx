@@ -116,4 +116,41 @@ describe("App", () => {
     expect(screen.getByText("L")).toBeInTheDocument();
     expect(screen.getByText("F10")).toBeInTheDocument();
   });
+
+  it("enters moving mode when clicking the reorder handle", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const handles = screen.getAllByLabelText("Pick up to reorder");
+    await user.click(handles[0]);
+
+    const rows = screen.getAllByRole("option");
+    expect(rows[0]).toHaveClass("moving");
+  });
+
+  it("moves a song with keyboard arrows in moving mode", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const handles = screen.getAllByLabelText("Pick up to reorder");
+    await user.click(handles[0]);
+    await user.keyboard("{ArrowDown}");
+
+    const rows = screen.getAllByRole("option");
+    expect(within(rows[0]).getByText("Midnight Run")).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Neon Overdrive")).toBeInTheDocument();
+  });
+
+  it("drops song on Enter in moving mode", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const handles = screen.getAllByLabelText("Pick up to reorder");
+    await user.click(handles[0]);
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    const rows = screen.getAllByRole("option");
+    expect(rows[1]).not.toHaveClass("moving");
+    expect(within(rows[0]).getByText("Midnight Run")).toBeInTheDocument();
+  });
 });
