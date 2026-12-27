@@ -122,10 +122,10 @@ describe("App", () => {
     render(<App />);
 
     const handles = screen.getAllByLabelText("Pick up to reorder");
-    await user.click(handles[0]);
+    await user.click(handles[0]!);
 
     const rows = screen.getAllByRole("option");
-    expect(rows[0]).toHaveClass("moving");
+    expect(rows[0]!).toHaveClass("moving");
   });
 
   it("moves a song with keyboard arrows in moving mode", async () => {
@@ -133,12 +133,12 @@ describe("App", () => {
     render(<App />);
 
     const handles = screen.getAllByLabelText("Pick up to reorder");
-    await user.click(handles[0]);
+    await user.click(handles[0]!);
     await user.keyboard("{ArrowDown}");
 
     const rows = screen.getAllByRole("option");
-    expect(within(rows[0]).getByText("Midnight Run")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("Neon Overdrive")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Midnight Run")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Neon Overdrive")).toBeInTheDocument();
   });
 
   it("drops song on Enter in moving mode", async () => {
@@ -146,11 +146,11 @@ describe("App", () => {
     render(<App />);
 
     const handles = screen.getAllByLabelText("Pick up to reorder");
-    await user.click(handles[0]);
+    await user.click(handles[0]!);
     await user.keyboard("{ArrowDown}{Enter}");
 
     const rows = screen.getAllByRole("option");
-    expect(rows[1]).not.toHaveClass("moving");
-    expect(within(rows[0]).getByText("Midnight Run")).toBeInTheDocument();
+    expect(rows[1]!).not.toHaveClass("moving");
+    expect(within(rows[0]!).getByText("Midnight Run")).toBeInTheDocument();
   });
 });

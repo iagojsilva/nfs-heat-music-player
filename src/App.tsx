@@ -169,7 +169,8 @@ export function App() {
     (from: number, to: number) => {
       setSongs((prev) => {
         const next = [...prev];
-        const [removed] = next.splice(from, 1);
+        const removed = next.splice(from, 1)[0];
+        if (!removed) return prev;
         next.splice(to, 0, removed);
         invoke("set_playlist", { paths: next.map((s) => s.path) });
         return next;
