@@ -28,8 +28,7 @@ fn toggle_panel(app: &tauri::AppHandle) {
         panel::return_focus();
     } else {
         position_panel(&window);
-        window.show().ok();
-        window.set_focus().ok();
+        panel::show_over_game(&window);
     }
 }
 

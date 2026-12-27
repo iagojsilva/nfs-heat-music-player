@@ -46,6 +46,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     use std::io::BufReader;
 
     let Ok((_stream, handle)) = OutputStream::try_default() else {
+        eprintln!("[playback] FAILED to open audio output stream");
         for cmd in rx {
             if let Cmd::GetState(reply) = cmd {
                 reply
@@ -60,6 +61,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
         return;
     };
 
+    eprintln!("[playback] audio output stream opened OK");
     let mut sink = Sink::try_new(&handle).expect("failed to create audio sink");
     sink.pause();
     let mut playlist: Vec<PathBuf> = Vec::new();
@@ -70,12 +72,18 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
         |sink: &mut Sink, handle: &rodio::OutputStreamHandle, path: &PathBuf, vol: f32| -> bool {
             let file = match File::open(path) {
                 Ok(f) => f,
-                Err(_) => return false,
+                Err(e) => {
+                    eprintln!("[playback] failed to open {:?}: {}", path, e);
+                    return false;
+                }
             };
             let reader = BufReader::new(file);
             let source = match Decoder::new(reader) {
                 Ok(s) => s,
-                Err(_) => return false,
+                Err(e) => {
+                    eprintln!("[playback] failed to decode {:?}: {}", path, e);
+                    return false;
+                }
             };
             *sink = Sink::try_new(handle).expect("failed to create audio sink");
             sink.set_volume(vol);
@@ -115,13 +123,19 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     for cmd in rx {
         match cmd {
             Cmd::SetPlaylist(paths) => {
+                eprintln!("[playback] set_playlist with {} paths", paths.len());
+                for p in &paths {
+                    eprintln!("[playback]   {:?}", p);
+                }
                 sink.stop();
                 playlist = paths;
                 current_index = None;
             }
             Cmd::PlayIndex(index) => {
+                eprintln!("[playback] play_index {} (playlist len={})", index, playlist.len());
                 current_index =
                     skip_to_playable(&mut sink, &handle, &playlist, index, true, volume);
+                eprintln!("[playback] play_index result: current_index={:?}", current_index);
             }
             Cmd::PlayPause => {
                 if current_index.is_none() {

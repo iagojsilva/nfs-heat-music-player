@@ -8,13 +8,16 @@ pub fn setup(window: &tauri::WebviewWindow) {
     unsafe {
         let ns_window = window.ns_window().unwrap() as *mut Object;
 
-        // Float above normal windows including fullscreen apps
-        let _: () = msg_send![ns_window, setLevel: 3_i64]; // NSFloatingWindowLevel
+        // Float above game windows (CrossOver games use levels above NSFloatingWindowLevel)
+        let _: () = msg_send![ns_window, setLevel: 500_i64]; // kCGOverlayWindowLevel
 
         // Appear in fullscreen spaces alongside the game
         let behavior: u64 = (1 << 0) // canJoinAllSpaces
             | (1 << 8); // fullScreenAuxiliary
         let _: () = msg_send![ns_window, setCollectionBehavior: behavior];
+
+        // Don't hide when our app deactivates (the game takes focus)
+        let _: () = msg_send![ns_window, setHidesOnDeactivate: false];
 
         // Transparent background so the clipped panel shape shows
         let clear: *mut Object = msg_send![class!(NSColor), clearColor];
@@ -35,6 +38,17 @@ pub fn setup(window: &tauri::WebviewWindow) {
                 let _: () = msg_send![subview, setDrawsBackground: false];
             }
         }
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn show_over_game(window: &tauri::WebviewWindow) {
+    unsafe {
+        let ns_window = window.ns_window().unwrap() as *mut Object;
+        // Show the window on top without activating our app (which would minimize the game)
+        let _: () = msg_send![ns_window, orderFrontRegardless];
+        // Accept keyboard input
+        let _: () = msg_send![ns_window, makeKeyWindow];
     }
 }
 
@@ -72,6 +86,9 @@ pub fn return_focus() {
 
 #[cfg(not(target_os = "macos"))]
 pub fn setup(_window: &tauri::WebviewWindow) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn show_over_game(_window: &tauri::WebviewWindow) {}
 
 #[cfg(not(target_os = "macos"))]
 pub fn return_focus() {}
