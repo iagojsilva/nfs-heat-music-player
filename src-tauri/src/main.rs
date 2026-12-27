@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(unexpected_cfgs)]
 
+mod game;
 mod library;
 mod panel;
 mod playback;
@@ -60,6 +61,11 @@ fn close_panel(app: tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+fn is_game_running() -> bool {
+    game::is_running()
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -85,6 +91,8 @@ fn main() {
                 },
             )?;
 
+            game::start_watcher(app.handle());
+
             window.show()?;
             window.set_focus()?;
 
@@ -92,6 +100,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             close_panel,
+            is_game_running,
             library::scan_library,
             library::add_folder,
             library::get_folders,
