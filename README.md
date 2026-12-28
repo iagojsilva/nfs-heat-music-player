@@ -38,7 +38,9 @@ While the panel is open over the game, the arrow keys, Enter, Esc, Home, and End
 
 ## Download
 
-Every push to `main` builds a `.dmg`. Open the latest successful run on the [Actions page](https://github.com/iagojsilva/nfs-heat-music-player/actions) and download `nfs-heat-music-player-dmg`. The app is not notarized, so macOS may ask you to allow it in System Settings → Privacy & Security.
+Get the `.dmg` from the [latest release](https://github.com/iagojsilva/nfs-heat-music-player/releases/latest), open it, and drag the app to Applications. It needs a Mac with Apple silicon.
+
+The app is not notarized, so macOS blocks it the first time. Open it once, then go to System Settings → Privacy & Security and click **Open Anyway**.
 
 ## Development
 
