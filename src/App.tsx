@@ -79,6 +79,12 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+// Folders can overlap, so a song may be listed twice until one of them is removed
+function keepListed(list: Song[], listed: Song[]): Song[] {
+  const left = new Set(listed.map((s) => s.id));
+  return list.filter((s) => left.delete(s.id));
+}
+
 export function App() {
   const [songs, setSongs] = useState(FAKE_SONGS);
   const [folders, setFolders] = useState(FAKE_FOLDERS);
@@ -129,6 +135,24 @@ export function App() {
   const totalSongs = songs.length;
   const totalFolders = folders.length;
   const currentSong = currentIndex !== null ? songs[currentIndex] : null;
+
+  const removeFolder = useCallback(
+    async (path: string) => {
+      const result = await invoke<ScanResult>("remove_folder", { path });
+      if (!result) return;
+      const next = keepListed(songs, result.songs);
+      const index = next.findIndex((s) => s.id === currentSong?.id);
+      if (normalOrder) setNormalOrder(keepListed(normalOrder, result.songs));
+      setSongs(next);
+      setFolders(result.folders);
+      setMovingIndex(null);
+      setFocusedIndex(Math.max(index, 0));
+      setCurrentIndex(index === -1 ? null : index);
+      if (index === -1) setIsPlaying(false);
+      invoke("set_playlist", { paths: next.map((s) => s.path) });
+    },
+    [currentSong, normalOrder, songs],
+  );
 
   const applyState = useCallback((state: PlaybackState) => {
     setCurrentIndex(state.currentIndex);
@@ -436,7 +460,13 @@ export function App() {
                     <div className="folder-name">{folder.name}</div>
                     <div className="folder-path">{folder.path}</div>
                   </div>
-                  <button className="folder-remove-btn">Remove</button>
+                  <button
+                    className="folder-remove-btn"
+                    onClick={() => removeFolder(folder.path)}
+                    aria-label={`Remove ${folder.name}`}
+                  >
+                    Remove
+                  </button>
                 </div>
               ))}
             </div>

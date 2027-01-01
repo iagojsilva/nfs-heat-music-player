@@ -128,6 +128,7 @@ fn main() {
             is_game_running,
             library::scan_library,
             library::add_folder,
+            library::remove_folder,
             library::get_folders,
             playback::set_playlist,
             playback::play_index,

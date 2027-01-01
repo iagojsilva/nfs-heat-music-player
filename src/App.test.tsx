@@ -189,6 +189,67 @@ describe("App", () => {
     });
   });
 
+  describe("removing a folder", () => {
+    const song = (id: string) => ({
+      id,
+      path: id,
+      title: id,
+      artist: "",
+      duration: 100,
+    });
+    const folder = (name: string, songCount: number) => ({
+      path: `/${name}`,
+      name,
+      songCount,
+    });
+
+    async function removeRockWhilePlaying(title: string) {
+      let playing = { currentIndex: null as number | null, isPlaying: false };
+      const invoke = vi.fn((cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "scan_library")
+          return Promise.resolve({
+            songs: [song("rock1"), song("rock2"), song("pop1")],
+            folders: [folder("Rock", 2), folder("Pop", 1)],
+          });
+        if (cmd === "remove_folder")
+          return Promise.resolve({ songs: [song("pop1")], folders: [folder("Pop", 1)] });
+        if (cmd === "play_index")
+          playing = { currentIndex: args!.index as number, isPlaying: true };
+        return Promise.resolve({ ...playing, finished: false, position: 0, volume: 0.8 });
+      });
+      window.__TAURI__ = {
+        core: { invoke: invoke as never },
+        event: { listen: () => Promise.resolve(() => {}) },
+      };
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(await screen.findByText(title));
+      await user.click(screen.getByText("3 songs from 2 folders"));
+      await user.click(screen.getByRole("button", { name: "Remove Rock" }));
+      expect(invoke).toHaveBeenCalledWith("remove_folder", { path: "/Rock" });
+      expect(invoke).toHaveBeenCalledWith("set_playlist", { paths: ["pop1"] });
+      expect(screen.queryByText("Rock")).not.toBeInTheDocument();
+      expect(screen.getByText("1 song from 1 folder")).toBeInTheDocument();
+      await user.click(screen.getByText("Back to playlist"));
+    }
+
+    afterEach(() => {
+      delete window.__TAURI__;
+    });
+
+    it("keeps playing a song from another folder", async () => {
+      await removeRockWhilePlaying("pop1");
+      expect(screen.getAllByRole("option")[0]).toHaveClass("current");
+      expect(screen.getByLabelText("Pause")).toBeInTheDocument();
+    });
+
+    it("stops when the current song was in that folder", async () => {
+      await removeRockWhilePlaying("rock1");
+      expect(screen.getByText("No song playing")).toBeInTheDocument();
+      expect(screen.getByLabelText("Play")).toBeInTheDocument();
+    });
+  });
+
   describe("polling the player", () => {
     async function pollWith(state: {
       isPlaying: boolean;

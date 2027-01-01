@@ -47,6 +47,17 @@ pub fn add_folder(path: String, library: State<'_, Library>) -> ScanResult {
     scan_library(library)
 }
 
+/// Takes the folder out of the library. Nothing on disk is touched.
+#[tauri::command]
+pub fn remove_folder(path: String, library: State<'_, Library>) -> ScanResult {
+    library
+        .folders
+        .lock()
+        .unwrap()
+        .retain(|f| f.to_string_lossy() != path);
+    scan_library(library)
+}
+
 #[tauri::command]
 pub fn get_folders(library: State<'_, Library>) -> Vec<String> {
     library
