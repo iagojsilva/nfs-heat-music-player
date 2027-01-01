@@ -11,6 +11,7 @@ enum Cmd {
     Next,
     Prev,
     SetVolume(f32),
+    SetRepeat(bool),
     FadeOut,
     FadeIn,
     GetState(mpsc::Sender<PlaybackState>),
@@ -52,6 +53,17 @@ fn open_song(path: &Path) -> Result<SongDecoder, String> {
         .map_err(|e| e.to_string())
 }
 
+fn next_index(current: Option<usize>, len: usize, repeat: bool) -> Option<usize> {
+    let next = current.map_or(0, |i| i + 1);
+    if next < len {
+        Some(next)
+    } else if repeat && len > 0 {
+        Some(0)
+    } else {
+        None
+    }
+}
+
 fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     use rodio::{mixer::Mixer, OutputStreamBuilder, Sink};
 
@@ -79,6 +91,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
     let mut playlist: Vec<PathBuf> = Vec::new();
     let mut current_index: Option<usize> = None;
     let mut volume: f32 = 0.8;
+    let mut repeat = false;
 
     let load = |sink: &mut Sink, mixer: &Mixer, path: &Path, vol: f32| -> bool {
         let source = match open_song(path) {
@@ -147,8 +160,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                 }
             }
             Cmd::Next => {
-                let next = current_index.map(|i| i + 1).unwrap_or(0);
-                if next < playlist.len() {
+                if let Some(next) = next_index(current_index, playlist.len(), repeat) {
                     current_index =
                         skip_to_playable(&mut sink, mixer, &playlist, next, true, volume);
                 }
@@ -161,6 +173,7 @@ fn audio_thread(rx: mpsc::Receiver<Cmd>) {
                 volume = v;
                 sink.set_volume(volume);
             }
+            Cmd::SetRepeat(on) => repeat = on,
             Cmd::FadeOut => {
                 let steps = 20;
                 let step_ms = 50;
@@ -213,8 +226,8 @@ impl Player {
     }
 
     #[cfg(target_os = "macos")]
-    pub fn skip_to(&self, index: usize) {
-        self.tx.lock().unwrap().send(Cmd::PlayIndex(index)).ok();
+    pub fn skip(&self) {
+        self.tx.lock().unwrap().send(Cmd::Next).ok();
     }
 
     pub fn state(&self) -> PlaybackState {
@@ -304,6 +317,11 @@ pub fn set_volume(level: f64, player: State<'_, Player>) {
 }
 
 #[tauri::command]
+pub fn set_repeat(on: bool, player: State<'_, Player>) {
+    send(&player, Cmd::SetRepeat(on));
+}
+
+#[tauri::command]
 pub fn get_playback_state(player: State<'_, Player>) -> PlaybackState {
     let (tx, rx) = mpsc::channel();
     send(&player, Cmd::GetState(tx));
@@ -319,6 +337,15 @@ pub fn get_playback_state(player: State<'_, Player>) -> PlaybackState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn next_song_wraps_to_the_top_only_when_repeating() {
+        assert_eq!(next_index(None, 3, false), Some(0));
+        assert_eq!(next_index(Some(0), 3, false), Some(1));
+        assert_eq!(next_index(Some(2), 3, false), None);
+        assert_eq!(next_index(Some(2), 3, true), Some(0));
+        assert_eq!(next_index(None, 0, true), None);
+    }
 
     #[test]
     fn opens_m4a_with_index_at_end_of_file() {

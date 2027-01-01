@@ -70,9 +70,7 @@ mod macos {
                     let player = handle.state::<crate::playback::Player>();
                     let state = player.state();
                     if state.is_playing {
-                        if let Some(idx) = state.current_index {
-                            player.skip_to(idx + 1);
-                        }
+                        player.skip();
                     }
                 }
             }

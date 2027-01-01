@@ -90,6 +90,7 @@ export function App() {
   const [folders, setFolders] = useState(FAKE_FOLDERS);
   const [normalOrder, setNormalOrder] = useState<Song[] | null>(null);
   const isShuffled = normalOrder !== null;
+  const [isRepeating, setIsRepeating] = useState(false);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.8);
@@ -233,8 +234,15 @@ export function App() {
       promise.then(applyState);
     } else if (currentIndex !== null && currentIndex < songs.length - 1) {
       setCurrentIndex(currentIndex + 1);
+    } else if (currentIndex !== null && isRepeating) {
+      setCurrentIndex(0);
     }
-  }, [applyState, currentIndex, songs.length]);
+  }, [applyState, currentIndex, isRepeating, songs.length]);
+
+  const toggleRepeat = useCallback(() => {
+    setIsRepeating(!isRepeating);
+    invoke("set_repeat", { on: !isRepeating });
+  }, [isRepeating]);
 
   const scrollToIndex = useCallback((index: number) => {
     const list = listRef.current;
@@ -289,8 +297,9 @@ export function App() {
     const interval = setInterval(() => {
       invoke<PlaybackState>("get_playback_state")?.then((state) => {
         if (state.currentIndex === null) return;
-        const next = state.currentIndex + 1;
-        if (state.finished && isPlaying && next < songs.length) {
+        const isLast = state.currentIndex + 1 >= songs.length;
+        const next = isLast ? 0 : state.currentIndex + 1;
+        if (state.finished && isPlaying && (!isLast || isRepeating)) {
           invoke<PlaybackState>("play_index", { index: next })?.then(applyState);
         } else {
           setCurrentIndex(state.currentIndex);
@@ -300,7 +309,7 @@ export function App() {
       });
     }, 500);
     return () => clearInterval(interval);
-  }, [isPlaying, songs.length, applyState]);
+  }, [isPlaying, isRepeating, songs.length, applyState]);
 
   useEffect(() => {
     const tauri = window.__TAURI__;
@@ -571,11 +580,18 @@ export function App() {
                 <span className="playlist-title">Playlist</span>
                 <div className="playlist-actions">
                   <button
-                    className={`shuffle-btn ${isShuffled ? "on" : ""}`}
+                    className={`toggle-btn ${isShuffled ? "on" : ""}`}
                     onClick={toggleShuffle}
                     aria-pressed={isShuffled}
                   >
                     Shuffle
+                  </button>
+                  <button
+                    className={`toggle-btn ${isRepeating ? "on" : ""}`}
+                    onClick={toggleRepeat}
+                    aria-pressed={isRepeating}
+                  >
+                    Repeat
                   </button>
                   <button className="play-from-top" onClick={playFromTop}>
                     Play from the top

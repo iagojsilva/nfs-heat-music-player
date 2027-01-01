@@ -306,7 +306,7 @@ body,
   gap: 12px;
 }
 
-.shuffle-btn {
+.toggle-btn {
   font-family: "Barlow Condensed", sans-serif;
   font-size: 13px;
   font-weight: 700;
@@ -320,13 +320,13 @@ body,
   letter-spacing: 0.5px;
 }
 
-.shuffle-btn.on {
+.toggle-btn.on {
   color: var(--bg, #0d0b14);
   background: var(--cyan);
   border-color: var(--cyan);
 }
 
-.shuffle-btn:focus-visible {
+.toggle-btn:focus-visible {
   outline: 1px solid var(--cyan);
   outline-offset: 2px;
 }

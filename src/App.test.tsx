@@ -255,6 +255,8 @@ describe("App", () => {
       isPlaying: boolean;
       finished: boolean;
       position?: number;
+      currentIndex?: number;
+      repeat?: boolean;
     }) {
       vi.useFakeTimers();
       const invoke = vi.fn((cmd: string) => {
@@ -276,6 +278,8 @@ describe("App", () => {
       render(<App />);
       await act(() => vi.advanceTimersByTimeAsync(0));
       fireEvent.click(screen.getByText(/play from the top/i));
+      if (state.repeat) fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
+      invoke.mockClear();
       await act(() => vi.advanceTimersByTimeAsync(600));
       return invoke;
     }
@@ -294,6 +298,26 @@ describe("App", () => {
       await pollWith({ isPlaying: true, finished: false, position: 117 });
       expect(document.querySelector(".progress-fill")).toHaveStyle({ width: "50%" });
       expect(screen.getByText("1:57")).toBeInTheDocument();
+    });
+
+    it("stops after the last song", async () => {
+      const invoke = await pollWith({
+        isPlaying: false,
+        finished: true,
+        currentIndex: 7,
+      });
+      expect(invoke).not.toHaveBeenCalledWith("play_index", expect.anything());
+      expect(screen.getByLabelText("Play")).toBeInTheDocument();
+    });
+
+    it("starts over after the last song when repeating", async () => {
+      const invoke = await pollWith({
+        isPlaying: false,
+        finished: true,
+        currentIndex: 7,
+        repeat: true,
+      });
+      expect(invoke).toHaveBeenCalledWith("play_index", { index: 0 });
     });
 
     it("plays the next song when it finished", async () => {

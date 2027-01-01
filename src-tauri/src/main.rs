@@ -136,6 +136,7 @@ fn main() {
             playback::next_track,
             playback::prev_track,
             playback::set_volume,
+            playback::set_repeat,
             playback::get_playback_state,
         ])
         .run(tauri::generate_context!())
