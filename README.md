@@ -32,7 +32,7 @@ While the panel is open over the game, the arrow keys, Enter, Esc, Home, and End
 
 ### Known limits
 
-- Added folders and playlist order are not saved; they reset when the app restarts.
+- Folder changes (added or removed) and playlist order are not saved; they reset when the app restarts.
 - **Add folder** opens a macOS dialog, which takes focus and may minimize the game. Add folders before you start playing.
 - Over the game, holding an arrow key moves one row only.
 
